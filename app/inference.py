@@ -1,3 +1,5 @@
+# inference program in case you want to test program without the localhost web
+
 import cv2
 import numpy as np
 from ultralytics import YOLO
@@ -110,10 +112,7 @@ def detectAndTrack(BGR_Image, MODEL, TRACKER_PATH):
                     count_outside += 1
                     count_inside = max(0, count_inside-1)
 
-            # === FIX: Handle new tracks appearing outside the ROI ===
             elif is_new_track and current_state == "outside":
-                # This is a new track that appeared outside the ROI (OUT -> OUT transition)
-                # It needs to be counted initially.
                 count_outside += 1
 
             TrackStatusDict[TrackId] = current_state
@@ -142,9 +141,8 @@ def detectAndTrack(BGR_Image, MODEL, TRACKER_PATH):
 if __name__ == "__main__":
 
     VIDEO_URL = "https://www.youtube.com/watch?v=nZUzP9_jNKI"
-    MODEL_PATH = "D:/project/Synapsis_Challenges/model_training/yolo11n.pt"
-    VIDEO_PATH = "D:/project/Synapsis_Challenges/app/video_test.mp4"
-    # VIDEO_PATH = "D:/project/Synapsis_Challenges/model_training/videos/7c4f506ab1f3e5c0ce2df87f8b09660b.webm"
+    MODEL_PATH = "D:/project/Synapsis_Challenges/app/yolo11n.pt"
+    VIDEO_PATH = "D:/project/Synapsis_Challenges/app/flaskr/videos/video_test.mp4"
     TRACKER_PATH = "bytetrack.yaml"
 
     # --- Load Model ---

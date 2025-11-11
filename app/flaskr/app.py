@@ -4,79 +4,11 @@ from ultralytics import YOLO
 import numpy as np
 import sqlite3
 import time
-
+from db import init_app, get_db, DATABASE
 
 # init webapp
 app = Flask(__name__)
-
-# database
-DATABASE = 'D:/project/Synapsis_Challenges/app/flaskr/database/database.db'
-
-# connect or/ and create DB
-
-
-def get_db():
-    if 'db' not in g:
-        g.db = sqlite3.connect(
-            DATABASE,
-            detect_types=sqlite3.PARSE_DECLTYPES
-        )
-        # Allows accessing columns by name instead of index
-        g.db.row_factory = sqlite3.Row
-    return g.db
-
-# close db
-
-
-def close_db(e=None):
-    db = g.pop("db", None)
-
-    if db is not None:
-        db.close()
-
-
-# init db
-def init_db():
-    """Create BOTH tables as logs."""
-    db = get_db()
-
-    try:
-        with db:
-            # --- Table 1: The Detection Event Log (Unchanged) ---
-            db.execute("""
-                CREATE TABLE IF NOT EXISTS DetectionLog (
-                    id INTEGER PRIMARY KEY AUTOINCREMENT,
-                    class_name TEXT NOT NULL,
-                    detected_time TEXT NOT NULL
-                );
-            """)
-            print("Table 'DetectionLog' created or already exists.")
-
-            # --- Table 2: The Counter History Log (CHANGED) ---
-            db.execute("""
-                CREATE TABLE IF NOT EXISTS ObjectCounts (
-                    id INTEGER PRIMARY KEY AUTOINCREMENT,
-                    counter_inside INTEGER NOT NULL,
-                    counter_outside INTEGER NOT NULL,
-                    time_uploaded TEXT NOT NULL
-                );
-            """)
-            print("Table 'ObjectCounts' created or already exists.")
-
-            # --- We NO LONGER initialize a row ---
-            # The 'INSERT OR IGNORE' line is REMOVED.
-
-    except sqlite3.Error as e:
-        print(f"An error occurred during DB initialization: {e}")
-
-
-# run DB
-with app.app_context():
-    init_db()
-
-# Register the close_db function to be called after each request
-app.teardown_appcontext(close_db)
-
+init_app(app=app)
 
 # Object Detect and Track Function
 TrackStatusDict = {}
@@ -86,6 +18,7 @@ count_outside = 0
 
 def detectAndTrack(BGR_Image, MODEL, TRACKER_PATH, db):
     global TrackStatusDict, count_inside, count_outside
+    count_detected_person = 0
 
     class_list = [
         'person', 'bicycle', 'car', 'motorcycle', 'airplane', 'bus',
@@ -113,8 +46,9 @@ def detectAndTrack(BGR_Image, MODEL, TRACKER_PATH, db):
     polygon_mask = np.zeros((height, width, 3), np.uint8)*255
 
     # create polygon
-    # polygon_pts = np.array([[630, 101], [340, 477], [640, 480], [640, 101]])
-    polygon_pts = np.array([[340, 100], [340, 480], [640, 480], [640, 100]])
+    # polygon_pts = np.array([[340, 100], [340, 480], [640, 480], [640, 100]])
+    polygon_pts = np.array([[400, 60], [10, 480], [490, 480], [450, 60]])
+
 
     # draw polygon mask
     cv2.fillPoly(polygon_mask, pts=[polygon_pts],
@@ -133,10 +67,6 @@ def detectAndTrack(BGR_Image, MODEL, TRACKER_PATH, db):
         boxes = result.boxes
 
     for box in boxes:
-        # Bounding Box Coordinates
-        x1, y1, x2, y2 = map(int, box.xyxy[0].tolist())
-        bbox = [x1, y1, x2-x1, y2-y1]
-
         # Confidence Score
         confidence = box.conf[0].item()
 
@@ -146,23 +76,22 @@ def detectAndTrack(BGR_Image, MODEL, TRACKER_PATH, db):
         # Class Name
         class_name = class_list[class_id]
 
-        # get object track id
-        TrackId = int(box.id[0].item())
-
-        # draw bbox
-        cv2.rectangle(detected_image, (x1, y1), (x2, y2), (255, 0, 0), 3)
-
-        # draw circle at center bbox
-        MidX = int((x1+x2)/2)
-        MidY = int((y1+y2)/2)
-        centroid = (MidX, MidY)
-        cv2.circle(detected_image, centroid, 2, (0, 0, 255), 2)
-
-        # add detected info to list
-        # DetectedList.append((bbox, confidence, class_name))
-
         # count only person (human)
-        if class_name == "person":
+        if class_name == "person" and confidence >= 0.60:
+            count_detected_person += 1
+
+            # get object track id
+            TrackId = int(box.id[0].item())
+
+            # Bounding Box Coordinates
+            x1, y1, x2, y2 = map(int, box.xyxy[0].tolist())
+            bbox = [x1, y1, x2-x1, y2-y1]
+
+            # get circle at center bbox
+            MidX = int((x1+x2)/2)
+            MidY = int((y1+y2)/2)
+            centroid = (MidX, MidY)
+
             # check object position
             is_inside_roi = cv2.pointPolygonTest(polygon_pts, centroid, False)
 
@@ -209,44 +138,42 @@ def detectAndTrack(BGR_Image, MODEL, TRACKER_PATH, db):
             # Draw bbox and class label
             full_label = class_name + " " + "id: " + \
                 str(TrackId) + " " + str(round(confidence, 2))
+
             # fill rectangle for text
             cv2.rectangle(masked_image, (x1, y1-10), (x2, y1), (255, 0, 0), -1)
             cv2.putText(masked_image, str(full_label), (x1+3, y1-3),
                         cv2.FONT_HERSHEY_SIMPLEX, 0.6, (255, 255, 255), 2)
+
+            # draw bbox rect
+            cv2.rectangle(detected_image, (x1, y1), (x2, y2), (255, 0, 0), 3)
+
+            # draw centroid
+            cv2.circle(detected_image, centroid, 2, (0, 0, 255), 2)
 
     # update database for counter
     t1 = time.localtime()
     upload_time = time.strftime("%H:%M:%S", t1)
     try:
         sql_query = """
-                INSERT INTO ObjectCounts (counter_inside, counter_outside, time_uploaded)
-                VALUES (?, ?, ?);
+                INSERT INTO ObjectCounts (counter_inside, counter_outside,counter_detected_person, time_uploaded)
+                VALUES (?, ?, ?, ?);
                 """
         db.execute(
             sql_query,
-            (count_inside, count_outside, upload_time)
+            (count_inside, count_outside, count_detected_person, upload_time)
         )
 
-        # We still commit everything at the end
         db.commit()
     except sqlite3.Error as e:
         print(f"Table ObjectCounts Error in generator: {e}")
-
-    # draw count as text into image
-    label_count_inside = "Inside RoI :" + str(count_inside)
-    label_count_outside = "Outside RoI :" + str(count_outside)
-    cv2.putText(masked_image, str(label_count_inside), (0, 20),
-                cv2.FONT_HERSHEY_COMPLEX, 0.5, (255, 255, 255), 1)
-
-    cv2.putText(masked_image, str(label_count_outside), (400, 20),
-                cv2.FONT_HERSHEY_COMPLEX, 0.5, (255, 255, 255), 1)
 
     return masked_image
 
 
 def gen_frames():
-    VIDEO_PATH = "D:/project/Synapsis_Challenges/app/video_test.mp4"
-    MODEL_PATH = "D:/project/Synapsis_Challenges/model_training/yolo11n.pt"
+    # need to adjust this path to position of the video file
+    VIDEO_PATH = "D:/project/Synapsis_Challenges/app/flaskr/videos/Video1.mp4"
+    MODEL_PATH = "yolo11n.pt"
     TRACKER_PATH = "bytetrack.yaml"
 
     # --- Load Model ---
@@ -266,12 +193,12 @@ def gen_frames():
         while True:
             ret, frame = cap.read()
             if not ret:
-                print("End of video or error occurred.")
 
                 cap.set(cv2.CAP_PROP_POS_FRAMES, 0)
                 ret, frame = cap.read()
 
                 if not ret:
+                    print("End of video or error occurred.")
                     break
 
             # resize
@@ -295,27 +222,30 @@ def main():
     return render_template("index.html")
 
 
-@app.route("/video_feed")
+@app.route("/api/video_feed")
 def video_feed():
     return Response(gen_frames(), mimetype="multipart/x-mixed-replace; boundary=frame")
 
 
-@app.route("/get_count")
+@app.route("/api/stats/live")
 def get_count():
     db = get_db()
 
-    # --- THIS QUERY IS NEW AND CRITICAL ---
-    # 1. ORDER BY id DESC: Sorts the table from newest to oldest.
-    # 2. LIMIT 1:           Picks only the top row (the newest one).
     count_row = db.execute(
-        'SELECT counter_inside, counter_outside FROM ObjectCounts ORDER BY id DESC LIMIT 1'
+        'SELECT counter_inside, counter_outside, counter_detected_person FROM ObjectCounts ORDER BY id DESC LIMIT 1'
     ).fetchone()
-    # --- END OF NEW QUERY ---
 
     current_inside = count_row['counter_inside'] if count_row else 0
     current_outside = count_row['counter_outside'] if count_row else 0
+    current_detected = count_row['counter_detected_person'] if count_row else 0
 
     return jsonify({
         'count_inside': current_inside,
-        'count_outside': current_outside
+        'count_outside': current_outside,
+        'counter_detected_person': current_detected
+
     })
+
+
+if __name__ == '__main__':
+    app.run(host='0.0.0.0', port=5000, debug=True, threaded=True)

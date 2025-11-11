@@ -1,42 +1,37 @@
-const btn_counter = document.getElementById("btn-counter")
-const counterText = document.getElementById("counter_value")
+function fetchAndUpdateCounts() {
 
-function updateCounter() {
-    statusMessageElement.textContent = 'Fetching data...';
-
-    // Use the direct path to the Flask route
-    fetch('/get_count')
+    fetch('/api/stats/live')
         .then(response => {
             if (!response.ok) {
-                throw new Error(`HTTP error! status: ${response.status}`);
+                throw new Error('Network response was not ok');
             }
             return response.json();
         })
         .then(data => {
-            // Assuming your Flask route returns a simple object:
-            // Example: {'count_inside': 10, 'count_outside': 5}
+            const insideElement = document.getElementById('counter_inside');
+            const outsideElement = document.getElementById('counter_outside');
+            const counterDetected = document.getElementById('counter_detected');
 
-            const insideCount = data.count_inside || 0;
-            const outsideCount = data.count_outside || 0;
-
-            // Update the display element (adjust this based on how you want to show both)
-            counterText.innerHTML = `
-                Inside Count: **${insideCount}**
-            `;
-
-            alert("Update Counter Success")
+            if (insideElement) {
+                insideElement.textContent = data.count_inside || 0;
+            }
+            if (outsideElement) {
+                outsideElement.textContent = data.count_outside || 0;
+            }
+            if (counterDetected) {
+                counterDetected.textContent = data.counter_detected_person || 0;
+            }
         })
         .catch(error => {
-            console.error('Error fetching count:', error);
-            counterText.textContent = 'Current Count: ERROR';
-            alert("Update Counter Failed")
+            // Log any errors to the browser console
+            console.error('Error fetching counts:', error);
+            // Optionally, you could display "Error" in the HTML
+            document.getElementById('inside-count').textContent = 'Error';
+            document.getElementById('outside-count').textContent = 'Error';
         });
 }
 
-// Attach the updateCounter function to the button click event
-if (btn_counter) {
-    btn_counter.addEventListener('click', updateCounter);
-}
+document.addEventListener('DOMContentLoaded', fetchAndUpdateCounts);
 
-// Run the update once when the script loads
-updateCounter();
+update_Time = 10 // in ms
+setInterval(fetchAndUpdateCounts, update_Time);

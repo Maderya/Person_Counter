@@ -1,4 +1,4 @@
-# take screenshot
+# Create dataset and save it as video
 
 import cv2
 import numpy as np

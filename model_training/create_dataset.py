@@ -1,4 +1,4 @@
-# take screenshot
+# Create dataset and save it as image
 
 import cv2
 import numpy as np
@@ -12,7 +12,7 @@ SAVE_PATH = "D:/project/Synapsis_Challenges/model_training/raw_images"
 
 OUTPUT_WIDTH = 1920
 OUTPUT_HEIGHT = 1080
-BROWSER_CHANNEL = "chrome"  # "chrome" or "chromium"
+BROWSER_CHANNEL = "chrome"
 
 
 def capture_and_save(url: str):

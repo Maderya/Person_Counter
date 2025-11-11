@@ -7,7 +7,7 @@
     <title>Synapsis Challenges</title>
   </head>
   <body>
-    <div class="" id="tittle_bar">Object Counter - Synapsis Challenges</div>
+    <div class="" id="tittle_bar">Person Counter - Synapsis Challenges</div>
 
     <div class="" id="content-container">
       <div class="" id="video_container">
@@ -15,58 +15,13 @@
       </div>
       <div class="" id="counter_tab">
         <div id="label_counter">Person inside Polygon:</div>
-        <div id="counter_value">69</div>
-        <div id="btn-container">
-          <button id="btn-counter">Get Counter</button>
-        </div>
+        <div class="counter" id="counter_inside"></div>
+        <div id="label_counter">Person outside Polygon:</div>
+        <div class="counter" id="counter_outside"></div>
+        <div id="label_counter">Total Detected Person:</div>
+        <div class="counter" id="counter_detected"></div>
       </div>
     </div>
-    <script src="https://ajax.googleapis.com/ajax/libs/jquery/3.7.1/jquery.min.js"></script>
-    <script>
-      alert("button clicked");
-
-      const btn_counter = document.getElementById("btn-counter");
-      const counterText = document.getElementById("counter_value");
-
-      function updateCounter() {
-        statusMessageElement.textContent = "Fetching data...";
-
-        // Use the direct path to the Flask route
-        fetch("/get_count")
-          .then((response) => {
-            if (!response.ok) {
-              throw new Error(`HTTP error! status: ${response.status}`);
-            }
-            return response.json();
-          })
-          .then((data) => {
-            // Assuming your Flask route returns a simple object:
-            // Example: {'count_inside': 10, 'count_outside': 5}
-
-            const insideCount = data.count_inside || 0;
-            const outsideCount = data.count_outside || 0;
-
-            // Update the display element (adjust this based on how you want to show both)
-            counterText.innerHTML = `
-                Inside Count: **${insideCount}**
-            `;
-
-            alert("Update Counter Success");
-          })
-          .catch((error) => {
-            console.error("Error fetching count:", error);
-            counterText.textContent = "Current Count: ERROR";
-            alert("Update Counter Failed");
-          });
-      }
-
-      // Attach the updateCounter function to the button click event
-      if (btn_counter) {
-        btn_counter.addEventListener("click", updateCounter);
-      }
-
-      // Run the update once when the script loads
-      updateCounter();
-    </script>
+    <script src="{{ url_for('static', filename='script.js') }}"></script>
   </body>
 </html>
