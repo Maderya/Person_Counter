@@ -24,8 +24,7 @@ This program can be run locally, requirement :\
 2.  Download and install CUDA Toolkit [Download Here](https://developer.nvidia.com/cuda-12-8-0-download-archive)\
 3.  Download and Install Anaconda [Download Hre](https://www.anaconda.com/download) \
 4.  Install all Python requirement based on **_environment.yaml_** \
-    `           conda env create -f environment.yaml 
-     `
+     `        conda env create -f environment.yaml`
 
 **Steps**\
 
@@ -81,10 +80,10 @@ This program can be run locally, requirement :\
 
 ## Screenshot and Demo
 
-- ![Screenshot 1](assets/screnshot1.png)
-- ![Screenshot 2](assets/screnshot2.png)
-- ![Screenshot 3](assets/screnshot3.png)
-- ![Demo](assets/demo_video.mp4)
+![Screenshot 1](assets/screenshot1.png)
+![Screenshot 2](assets/screenshot2.png)
+![Screenshot 3](assets/screenshot3.png)
+![Demo](assets/demo_video.gif)
 
 ## Dataset source
 
